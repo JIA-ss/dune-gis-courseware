@@ -715,7 +715,9 @@ table.dt tr:hover td{background:var(--chip);cursor:pointer}
 #map{position:absolute;inset:0;background:var(--ocean)}
 .leaflet-container{background:var(--ocean);font:inherit}
 #ctrl{position:absolute;top:10px;right:10px;z-index:800;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);width:250px;max-height:calc(100% - 20px);overflow:auto;font-size:13px}
-#ctrl h3{font-size:12px;letter-spacing:.08em;color:var(--muted);margin:0;padding:9px 12px 4px;font-weight:600}
+#ctrl.min>:not(h3){display:none}
+#ctrl.min{width:auto}
+#ctrl h3{cursor:pointer;user-select:none;font-size:12px;letter-spacing:.08em;color:var(--muted);margin:0;padding:9px 12px 4px;font-weight:600}
 .lyr{padding:5px 12px;border-top:1px solid var(--line)}
 .lyr label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .lyr input[type=range]{width:100%;accent-color:var(--accent);height:14px}
@@ -845,13 +847,17 @@ const style=document.createElement('style');style.textContent='img.pix{image-ren
 
 /* ---------- control panel ---------- */
 const ctrl=document.getElementById('ctrl');
-ctrl.innerHTML='<h3>图层（勾选叠加 · 拖动调透明度）</h3>'+LAYERS.map(d=>`
+ctrl.innerHTML='<h3 id="ctrlh">图层（勾选叠加 · 拖动调透明度）<span id="ctrlt"> ▴收起</span></h3>'+LAYERS.map(d=>`
  <div class="lyr" id="ly-${d.id}"><label><input type="checkbox" data-id="${d.id}"> ${d.name}</label>
  <div class="row2">${d.img?`<input type="range" min="0" max="100" value="${Math.round(d.op*100)}" data-op="${d.id}" aria-label="${d.name}透明度">`:''}
  ${d.legend?'<div class="legend">'+d.legend.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>':''}
  ${d.note?`<div class="note">${d.note}</div>`:''}</div></div>`).join('')+
  `<div class="lyr"><label><input type="checkbox" id="swipe"> 卷帘对比（沙丘 ↔ 专题图层）</label></div>
   <div class="lyr"><label><input type="checkbox" id="probeon" checked> 点击地图查询属性</label></div>`;
+(function(){const h=document.getElementById('ctrlh'),t=document.getElementById('ctrlt');
+function set(m){ctrl.classList.toggle('min',m);t.textContent=m?' ▾展开':' ▴收起';h.firstChild.textContent=m?'图层':'图层（勾选叠加 · 拖动调透明度）';}
+h.addEventListener('click',()=>set(!ctrl.classList.contains('min')));
+if(matchMedia('(max-width:820px)').matches)set(true);})();
 function setLayer(id,on){const d=L_OBJ[id];const cb=ctrl.querySelector(`input[data-id="${id}"]`);cb.checked=on;
   document.getElementById('ly-'+id).classList.toggle('on',on);
   if(on&&!map.hasLayer(d.obj))d.obj.addTo(map); if(!on&&map.hasLayer(d.obj))map.removeLayer(d.obj);}
