@@ -868,6 +868,13 @@ ctrl.addEventListener('change',e=>{const id=e.target.dataset.id;if(id)setLayer(i
 ctrl.addEventListener('input',e=>{const id=e.target.dataset.op;if(id)L_OBJ[id].obj.setOpacity(e.target.value/100);});
 for(const d of LAYERS)setLayer(d.id,!!d.on);
 
+/* ---------- view keeping: switching steps keeps the user's own zoom/pan ---------- */
+let userView=false,autoMove=0;
+function flyAuto(b,o){autoMove++;let left=false;const done=()=>{if(left)return;left=true;map.off('moveend',done);autoMove=Math.max(0,autoMove-1);};
+  map.on('moveend',done);setTimeout(done,((o&&o.duration)||.25)*1000+800);
+  try{const sz=map.getSize();if(sz.x>0&&sz.y>0)map.flyToBounds(b,o);else map.fitBounds(b,{animate:false,maxZoom:o&&o.maxZoom});}
+  catch(_){try{map.fitBounds(b,{animate:false,maxZoom:o&&o.maxZoom});}catch(__){}done();}}
+map.on('zoomstart dragstart',()=>{if(!autoMove)userView=true;});
 /* ---------- swipe ---------- */
 const bar=document.getElementById('swipebar'),hint=document.getElementById('swipehint');let swipeX=.5,swipeOn=false;
 function clip(){const pane=map.getPane('thema');if(!swipeOn){pane.style.clip='';return;}
@@ -1050,15 +1057,20 @@ function go(i){
   for(const d of LAYERS)setLayer(d.id,s.layers.includes(d.id));
   const dop=s.duneOp??1;L_OBJ.dune.obj.setOpacity(dop);ctrl.querySelector('input[data-op="dune"]').value=Math.round(dop*100);
   const sw=document.getElementById('swipe');sw.checked=!!s.swipe;sw.dispatchEvent(new Event('change'));
-  map.flyToBounds(s.view,{duration:.6});
+  if(!userView)flyAuto(s.view,{duration:.6});
   document.getElementById('prev').disabled=cur===0;document.getElementById('next').disabled=cur===steps.length-1;
   location.hash='step'+(cur+1);
 }
+function resetStepView(){userView=false;flyAuto(steps[cur].view,{duration:.6});}
+const ResetCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar');
+  const a=L.DomUtil.create('a','',d);a.href='#';a.title='回到本步默认视图';a.setAttribute('role','button');a.setAttribute('aria-label','回到本步默认视图');a.textContent='⟲';a.style.fontSize='17px';
+  L.DomEvent.on(a,'click',e=>{L.DomEvent.stop(e);resetStepView();});L.DomEvent.disableClickPropagation(d);return d;}});
+new ResetCtl().addTo(map);
 document.getElementById('prev').onclick=()=>go(cur-1);document.getElementById('next').onclick=()=>go(cur+1);
 body.addEventListener('click',e=>{
-  const m=e.target.closest('[data-mark]');if(m){map.flyToBounds(MARKS[m.dataset.mark],{duration:.6});return;}
+  const m=e.target.closest('[data-mark]');if(m){userView=true;flyAuto(MARKS[m.dataset.mark],{duration:.6});return;}
   const th=e.target.closest('th[data-k]');if(th){sortTable(th.dataset.k);return;}
-  const tr=e.target.closest('tr[data-n]');if(tr){const g=desertGeo[tr.dataset.n];if(g){if(!map.hasLayer(L_OBJ.deserts.obj))setLayer('deserts',true);map.flyToBounds(g.getBounds(),{duration:.6,maxZoom:6});
+  const tr=e.target.closest('tr[data-n]');if(tr){const g=desertGeo[tr.dataset.n];if(g){if(!map.hasLayer(L_OBJ.deserts.obj))setLayer('deserts',true);userView=true;flyAuto(g.getBounds(),{duration:.6,maxZoom:6});
      g.setStyle({color:css('--accent'),weight:2.5,dashArray:null});setTimeout(()=>g.setStyle({color:'#4a3b2a',weight:1,dashArray:'4 3'}),2500);}}
 });
 let sortK='dune_pct',sortD=-1;
